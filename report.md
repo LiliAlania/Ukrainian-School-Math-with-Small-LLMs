@@ -104,6 +104,11 @@ PAL + Adaptive Self-Consistency поступився донавченій мод
 
 Опублікований LoRA-адаптер можна завантажити через PEFT без повторного навчання. Результат самого адаптера з Few-shot CoT становить 94.007%, тоді як 95.505% отримано завдяки повному ансамблю.
 
+Фінальний QLoRA-адаптер опубліковано у відкритому доступі на Hugging Face.
+
+- [Model Card — Final QLoRA Adapter](https://huggingface.co/lilialania/gemma-3-4b-ukrainian-math-lora-final)
+
+
 ## Conclusion
 
 У результаті експериментів точність Gemma на validation зросла з 43.79% до 95.42%. Результат на Kaggle Public Leaderboard покращився з 90.168% до **95.505%**, тобто на 5.337 відсоткового пункту.
