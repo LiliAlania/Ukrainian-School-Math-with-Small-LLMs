@@ -8,21 +8,46 @@ UNITS = r'(?:км|см|мм|м|кг|г|мг|л|мл|грн|коп|год|хв|с
 ANSWER_LINE = re.compile(r'^\s*('+NUMBER+r')\s*(?:'+UNITS+r')?\s*[.!]?\s*$', re.I)
 
 
+def _parse_candidate(candidate):
+    candidate = candidate.strip().replace('\\(', '').replace('\\)', '').replace('\\[', '').replace('\\]', '').replace('$', '').strip()
+    boxed = re.fullmatch(r'\\boxed\{([^{}]+)\}', candidate)
+    if boxed:
+        candidate = boxed.group(1)
+    candidate = re.sub(r'\\(?:d?frac|tfrac)\{([+-]?\d+)\}\{(\d+)\}', r'\1/\2', candidate)
+    match = ANSWER_LINE.fullmatch(candidate)
+    if match:
+        return match.group(1)
+    # Read an explicitly stated right-hand side; never evaluate an expression.
+    if '=' in candidate:
+        rhs = candidate.rsplit('=', 1)[1].strip()
+        match = ANSWER_LINE.fullmatch(rhs)
+        if match:
+            return match.group(1)
+    return None
+
+
 def extract_answer(text):
     if not isinstance(text, str):
         return None
     text = text.replace('**', '').replace('`', '').strip()
-    marked = re.findall(r'(?:^|\n)\s*(?:Відповідь|Answer)\s*:\s*([^\n]*)', text, flags=re.I)
-    candidate = marked[-1] if marked else text
-    candidate = candidate.strip().replace('\\(', '').replace('\\)', '').strip('$ ')
-    boxed = re.fullmatch(r'\\boxed\{([^{}]+)\}', candidate)
-    if boxed:
-        candidate = boxed.group(1)
-    latex = re.fullmatch(r'\\(?:d?frac|tfrac)\{([+-]?\d+)\}\{(\d+)\}', candidate)
-    if latex:
-        candidate = '/'.join(latex.groups())
-    match = ANSWER_LINE.fullmatch(candidate)
-    return match.group(1) if match else None
+    marked = re.findall(r'(?:^|\n)[ \t]*(?:[-*•][ \t]+|\d+[.)][ \t]+)?(?:Відповідь|Answer)[ \t]*:[ \t]*([^\n]*)', text, flags=re.I)
+    if marked:
+        return _parse_candidate(marked[-1])
+    direct = _parse_candidate(text) if '\n' not in text else None
+    if direct is not None:
+        return direct
+    # Conservative fallback: only the final nonempty line, with an explicit
+    # equality or a recognized result label. Never pick arbitrary last numbers.
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    last = lines[-1]
+    labeled = re.fullmatch(r'(?:Результат|Result|Дробова частина)\s*:\s*(.+)', last, re.I)
+    if labeled:
+        return _parse_candidate(labeled.group(1))
+    if '=' in last and re.fullmatch(r'[\w\s.,+−*/×÷:()^²³%\\{}$\-]+(?:=[\w\s.,+−*/×÷:()^²³%\\{}$\-]+)+[.!]?', last):
+        return _parse_candidate(last)
+    return None
 
 
 def normalize_answer(value):
